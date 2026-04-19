@@ -1,0 +1,24 @@
+# Environment
+.env
+
+# Python
+*.pyc
+__pycache__/
+
+# Editors / IDEs
+.vscode/
+.idea/
+
+# Julia coverage and profiling
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
+Manifest.toml
+
+# Data (not tracked)
+data/
+*.csv
+*.sqlite
+
+# macOS
+.DS_Store

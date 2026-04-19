@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Op-Era — Last-Mile Delivery Optimization</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #000;
+      --surface: #0e0e0e;
+      --surface-2: #161616;
+      --border: rgba(255,255,255,.07);
+      --border-hl: rgba(255,255,255,.15);
+      --green: #5a9e72;
+      --green-dim: rgba(90,158,114,.10);
+      --green-border: rgba(90,158,114,.25);
+      --red: #e05555;
+      --red-dim: rgba(224,85,85,.10);
+      --red-border: rgba(224,85,85,.25);
+      --text: rgba(255,255,255,.65);
+      --text-dim: rgba(255,255,255,.35);
+      --heading: #fff;
+      --white: #fff;
+      --mono: 'SF Mono','Fira Code','Cascadia Code','Consolas',monospace;
+      --orange: #E07030;
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; line-height:1.75; font-size:17px; }
+
+    /* ── Nav ── */
+    nav { position:fixed; top:0; left:0; right:0; z-index:100; background:rgba(0,0,0,.88); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); padding:0 3rem; display:flex; align-items:center; height:52px; }
+    nav .brand { font-weight:700; color:var(--white); font-size:.82rem; letter-spacing:2px; text-transform:uppercase; white-space:nowrap; }
+    nav .links { display:flex; gap:1.8rem; margin-left:3rem; overflow-x:auto; }
+    nav .links a { color:var(--text-dim); text-decoration:none; font-size:.72rem; letter-spacing:1.5px; text-transform:uppercase; white-space:nowrap; transition:color .2s; }
+    nav .links a:hover { color:var(--white); }
+
+    /* ── Section ── */
+    section { min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding:100px 3rem 4rem; max-width:960px; margin:0 auto; }
+    section.compact { min-height:auto; padding-top:2rem; }
+
+    /* ── Typography ── */
+    h1 { font-size:3rem; font-weight:800; line-height:1.1; color:var(--heading); margin-bottom:1rem; }
+    h2 { font-size:1.8rem; font-weight:700; line-height:1.2; color:var(--heading); margin-bottom:1.25rem; }
+    .label { font-size:.7rem; letter-spacing:3px; text-transform:uppercase; color:var(--text-dim); font-weight:600; margin-bottom:.5rem; }
+    .label-green { color:var(--green); }
+    .sec-sub { color:var(--text); font-size:1rem; line-height:1.7; max-width:700px; margin-bottom:2.5rem; }
+    .card { background:var(--surface); border:1px solid var(--border); padding:1.5rem; }
+    .card-dark { background:var(--surface); border:1px solid var(--border); padding:1.5rem; }
+    /* ── Metric cards ── */
+    .metric-card { background:var(--surface); border:1px solid var(--border); padding:1.5rem; text-align:center; }
+    .metric-card .value { font-size:2.5rem; font-weight:800; color:var(--heading); font-family:var(--mono); }
+    .metric-card .desc { font-size:.78rem; color:var(--text-dim); margin-top:.25rem; }
+    .metric-card.hl { border-color:var(--green-border); }
+    .metric-card.hl .value { color:var(--green); }
+    .kpi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:1.1rem; }
+    .kpi-card { background:var(--surface); border:1px solid var(--border); padding:1.4rem 1.1rem; text-align:center; }
+    .kpi-icon { font-size:1.5rem; margin-bottom:.4rem; }
+    .kpi-val { font-size:1.85rem; font-weight:800; line-height:1; color:var(--heading); }
+    .kpi-lbl { font-size:.7rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:2px; margin-top:.4rem; }
+    .kpi-delta { display:inline-block; margin-top:.55rem; font-size:.72rem; font-weight:700; color:var(--green); }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:1.5rem; }
+    .chart-wrap canvas { max-height:270px; }
+    .chart-title { font-size:.88rem; font-weight:700; margin-bottom:1rem; color:var(--heading); }
+    .hero-number { font-size:5rem; font-weight:900; line-height:1; font-family:var(--mono); color:var(--heading); }
+    .hero-number .from { color:var(--text-dim); font-size:3rem; font-weight:400; text-decoration:line-through; }
+    .hero-number .arrow { color:var(--text-dim); font-size:2.5rem; }
+    .problem-list { list-style:none; display:flex; flex-direction:column; gap:.9rem; }
+    .problem-list li { display:flex; align-items:flex-start; gap:.9rem; background:var(--surface); border-left:3px solid var(--red-border); padding:.9rem 1rem; }
+    .problem-list li .ico { font-size:1.3rem; flex-shrink:0; }
+    .problem-list li strong { display:block; font-size:.9rem; }
+    .problem-list li span { font-size:.82rem; color:var(--text); }
+    .pf-flow { display:flex; align-items:stretch; overflow:hidden; border:1px dashed var(--border-hl); margin-bottom:2rem; }
+    .pf-step { flex:1; padding:1.75rem 1.4rem; border-right:1px dashed var(--border-hl); background:var(--surface); position:relative; }
+    .pf-step:last-child { border-right:none; }
+    .pf-step::after { content:'›'; position:absolute; right:-12px; top:50%; transform:translateY(-50%); font-size:1.5rem; color:var(--text-dim); z-index:2; }
+    .pf-step:last-child::after { display:none; }
+    .pf-num { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.9rem; color:#fff; margin-bottom:.75rem; }
+    .pf-num.o { background:transparent; border:1px solid var(--border-hl); color:var(--text-dim); }
+    .pf-num.b { background:transparent; border:1px solid var(--border-hl); color:var(--text-dim); }
+    .pf-step h4 { font-size:.9rem; font-weight:700; color:var(--heading); margin-bottom:.45rem; }
+    .pf-step p { font-size:.8rem; color:var(--text); line-height:1.6; }
+    .pf-step ul { list-style:none; margin-top:.5rem; }
+    .pf-step ul li { font-size:.76rem; color:rgba(255,255,255,.6); padding:.12rem 0; }
+    .pf-step ul li::before { content:'▸ '; color:var(--text-dim); font-weight:400; }
+    .param-table { width:100%; border-collapse:collapse; font-size:.82rem; }
+    .param-table td { padding:.35rem .5rem; }
+    .param-table td:first-child { color:var(--text-dim); }
+    .param-table td:last-child { font-weight:600; color:var(--heading); }
+    .param-table tr { border-bottom:1px solid rgba(255,255,255,.05); }
+    .mip-box { background:var(--surface); border:1px solid var(--border-hl); padding:1.1rem 1.25rem; font-family:var(--mono); font-size:.8rem; line-height:1.85; color:var(--text); }
+    .mip-box .comment { color:rgba(255,255,255,.35); }
+    .mip-box .kw { color:var(--heading); font-weight:700; }
+    .footnote { font-size:.75rem; color:var(--text-dim); line-height:1.7; margin-top:1.25rem; border-top:1px solid rgba(255,255,255,.07); padding-top:.85rem; }
+    table { width:100%; border-collapse:collapse; font-size:.88rem; }
+    thead th { background:var(--surface-2); color:var(--text-dim); padding:.8rem 1rem; text-align:left; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:2px; }
+    thead th:first-child { }
+    thead th:last-child { }
+    tbody tr { border-bottom:1px solid var(--border); }
+    tbody tr:hover { background:var(--surface); }
+    tbody td { padding:.8rem 1rem; color:var(--text); }
+    .tag-pos { background:var(--green-dim); color:var(--green); font-weight:700; padding:.2rem .55rem; font-size:.78rem; }
+    .tag-neg { background:var(--red-dim); color:var(--red); font-weight:700; padding:.2rem .55rem; font-size:.78rem; }
+    .tag-neu { background:var(--surface-2); color:var(--text-dim); font-weight:700; padding:.2rem .55rem; font-size:.78rem; }
+    .dist-note { background:var(--surface); border-left:2px solid var(--border-hl); padding:.85rem 1rem; font-size:.83rem; line-height:1.65; margin-top:1.25rem; color:var(--text-dim); }
+    .dist-note strong { color:var(--heading); }
+    .ribbon-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:1.1rem; margin-bottom:2rem; }
+    .ribbon-card { background:var(--surface); border:1px solid var(--border); padding:1.4rem 1rem; text-align:center; }
+    .ribbon-card .val { font-size:2rem; font-weight:800; color:var(--green); }
+    .ribbon-card .lbl { font-size:.7rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:2px; margin-top:.4rem; }
+    .next-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1.25rem; }
+    .next-card { background:var(--surface); border:1px solid var(--border); padding:1.4rem 1.25rem; }
+    .next-card h4 { font-size:.9rem; font-weight:700; color:var(--heading); margin-bottom:.55rem; }
+    .next-card p { font-size:.82rem; color:var(--text); line-height:1.65; }
+    footer { text-align:center; padding:3rem; font-size:.75rem; color:var(--text-dim); border-top:1px solid var(--border); letter-spacing:1px; }
+    @media(max-width:800px){.grid-2,.grid-3{grid-template-columns:1fr}.pf-flow{flex-direction:column}.pf-step::after{display:none}nav .links{display:none}}
+  </style>
+</head>
+<body>
+<nav>
+  <div class="brand">Op-Era <span style="font-weight:400; color:var(--text-dim); letter-spacing:1px;">· Retail Last-Mile</span></div>
+  <div class="links">
+    <a href="#hero">Home</a>
+    <a href="#baseline">Baseline</a>
+    <a href="#eda">Data</a>
+    <a href="#pipeline">Pipeline</a>
+    <a href="#results">Results</a>
+    <a href="#summary">Summary</a>
+    <a href="#nextsteps">Next Steps</a>
+  </div>
+</nav>
+
+<!-- 01 HERO -->
+<section id="hero">
+  <div class="label">Last-Mile Delivery · Pet Retail</div>
+  <h1>Smarter routes,<br>deliveries that arrive on time</h1>
+  <p style="max-width:620px; margin-bottom:2rem;">A two-level optimization pipeline that transforms last-mile logistics — lower costs, fewer late deliveries, and more orders per trip, validated on real operational data from a major metropolitan area in Brazil.</p>
+  <div style="font-family:var(--mono); font-size:.82rem; color:var(--text-dim); display:flex; flex-wrap:wrap; gap:1.5rem;">
+    <span>15K orders</span><span>·</span>
+    <span>10 stores</span><span>·</span>
+    <span>30 days</span><span>·</span>
+    <span>5 carriers</span><span>·</span>
+    <span>JuMP + Gurobi</span>
+  </div>
+</section>
+
+<!-- 02 BASELINE -->
+<section id="baseline">
+    <div class="label">02 · The Baseline</div>
+    <h2>How operations worked before</h2>
+    <p class="sec-sub">The legacy system created one individual route per order — no batching, no route optimization. Store assignment was based solely on geographic proximity: the nearest store to the customer got the order, with no consideration for queue length, available capacity, or delivery urgency.</p>
+    <div class="grid-2" style="margin-bottom:2rem; align-items:start;">
+      <ul class="problem-list">
+        <li><span class="ico"></span><div><strong>79.7% on-time rate</strong><span>1 in 5 orders arrived outside the promised window, every single day.</span></div></li>
+        <li><span class="ico"></span><div><strong>117-minute average delay</strong><span>Late orders missed the deadline by nearly 2 hours on average.</span></div></li>
+        <li><span class="ico"></span><div><strong>High cost per order</strong><span>A dedicated driver route for every single package.</span></div></li>
+        <li><span class="ico"></span><div><strong>1 stop per route</strong><span>One individual route per order — zero utilization of delivery capacity.</span></div></li>
+        <li><span class="ico"></span><div><strong>Store assignment by proximity only</strong><span>The nearest store to the customer received the order automatically, ignoring queue depth, load, and deadline pressure.</span></div></li>
+      </ul>
+      <div style="display:flex; flex-direction:column; gap:1rem;">
+        <div class="kpi-row" style="grid-template-columns:1fr 1fr;">
+          <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">79.7%</div><div class="kpi-lbl">On Time</div></div>
+          <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">117 min</div><div class="kpi-lbl">Avg. Delay</div></div>
+
+          <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">1.0</div><div class="kpi-lbl">Stops / Route</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart-title"> Delivery buffer — Baseline (by promised window)</div>
+      <p style="font-size:.83rem; color:var(--text-dim); margin-bottom:1.4rem; line-height:1.65;">Each bar represents <strong>100% of the promised window</strong> to the customer (<em>promised_start → promised_end</em>), normalized to the same length regardless of duration. The <strong>solid</strong> segment is the elapsed time until actual delivery. The lighter segment is <strong>wasted buffer</strong> — the order arrived well before the deadline. In the baseline, windows up to 4h had ~75% buffer — 3 out of every 4 minutes in the window were unused slack.</p>
+      <div style="display:flex;flex-direction:column;gap:.55rem;">
+
+        <!-- ≤1h used=25% buffer=75% Δ=+45 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">≤1h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:25%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:25%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.6rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+45 min &nbsp;<span style="font-weight:400;opacity:.75;">(75% of window)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1–2h used=23% buffer=77% Δ=+92 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">1–2h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:23%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:23%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.6rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+92 min &nbsp;<span style="font-weight:400;opacity:.75;">(77% of window)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2–4h used=25% buffer=75% Δ=+180 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">2–4h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:25%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:25%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.6rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+180 min &nbsp;<span style="font-weight:400;opacity:.75;">(75% of window)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4–8h used=35% buffer=65% Δ=+310 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">4–8h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:35%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:35%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.6rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+310 min &nbsp;<span style="font-weight:400;opacity:.75;">(65% of window)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8–24h used=64% buffer=36% Δ=+520 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">8–24h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:64%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:64%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.5rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+520 min &nbsp;<span style="font-weight:400;opacity:.75;">(36%)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 24h+ used=58% buffer=42% Δ=+1,200 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">24h+</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:58%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:58%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.5rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+1,200 min &nbsp;<span style="font-weight:400;opacity:.75;">(42%)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div style="display:flex;gap:1.5rem;margin-top:.85rem;font-size:.73rem;color:var(--text-dim);flex-wrap:wrap;align-items:center;">
+          <div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:rgba(255,255,255,.3);margin-right:5px;vertical-align:middle;"></span>Time until actual delivery</div>
+          <div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:rgba(255,255,255,.05);border:1px solid var(--border-hl);margin-right:5px;vertical-align:middle;"></span>Buffer — arrived earlier than needed</div>
+          <div style="margin-left:auto;font-style:italic;">All bars = 100% of promised window (normalized)</div>
+        </div>
+      </div>
+    </div>
+</section>
+
+<!-- 03 EDA -->
+<section id="eda">
+    <div class="label">03 · The Data</div>
+    <h2>One month of real-world operations</h2>
+    <p class="sec-sub">30 days of actual orders — October 2 through October 31, 2025 — distributed across 10 stores in a major Brazilian metropolitan area, with 5 carriers, 2 vehicle types, and tight delivery windows.</p>
+    <div class="kpi-row" style="margin-bottom:2rem;">
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">15K+</div><div class="kpi-lbl">Orders analyzed</div></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">10</div><div class="kpi-lbl">Stores</div></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">30</div><div class="kpi-lbl">Days of data</div></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">5</div><div class="kpi-lbl">Carriers</div></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">61% Motorcycle</div><div class="kpi-lbl">Fleet mix</div></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <div class="chart-title"> Orders by store — original distribution</div>
+        <div class="chart-wrap"><canvas id="storeChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="chart-title"> Actual delivery hour — Baseline</div>
+        <div class="chart-wrap"><canvas id="deliveryHourChart"></canvas></div>
+        <p style="font-size:.78rem; color:var(--text-dim); margin-top:.75rem;">Distribution of actual deliveries in the baseline. Peak at 11 AM, with high and relatively uniform volume between 9 AM and 5 PM. 373 records at 8 AM, before the official operating hours.</p>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="chart-title"> Fleet mix — Motorcycle vs Car (Baseline)</div>
+        <div style="display:flex; align-items:center; gap:2rem;">
+          <div class="chart-wrap" style="max-width:200px; width:100%;"><canvas id="fleetChart"></canvas></div>
+          <div style="font-size:.85rem; line-height:2.1;">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.5);margin-right:8px;vertical-align:middle;"></span>Motorcycle — 59%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2);margin-right:8px;vertical-align:middle;"></span>Car — 41%</div>
+            <div style="margin-top:.75rem; font-size:.78rem; color:var(--text-dim);">Motorcycle capacity: 20 kg<br>Car capacity: up to 200 kg<br>Operating hours: 09:00–22:00</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="chart-title"> Carrier distribution — Baseline</div>
+        <div style="display:flex; align-items:center; gap:2rem;">
+          <div class="chart-wrap" style="max-width:200px; width:100%;"><canvas id="baselineCarrierChart"></canvas></div>
+          <div style="font-size:.83rem; line-height:2; color:var(--heading);">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.4);margin-right:8px;vertical-align:middle;"></span>Carrier 5 — 38%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.3);margin-right:8px;vertical-align:middle;"></span>Carrier 3 — 24%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2);margin-right:8px;vertical-align:middle;"></span>Carrier 4 — 21%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.15);margin-right:8px;vertical-align:middle;"></span>Carrier 1 — 10%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.1);margin-right:8px;vertical-align:middle;"></span>Carrier 2 — 7%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+</section>
+
+<!-- 04 PIPELINE -->
+<section id="pipeline">
+    <div class="label">04 · The Pipeline</div>
+    <h2>Two-level optimization engine</h2>
+    <p class="sec-sub">Orders flow through a heuristic layer for store assignment and batch grouping, then into a Mixed-Integer Programming (MIP) model that solves an Open VRPTW per batch using JuMP and Gurobi.</p>
+    <div class="pf-flow">
+      <div class="pf-step">
+        <div class="pf-num o">1</div>
+        <h4>Order intake</h4>
+        <p>Orders arrive continuously with a promised delivery window, weight, and vehicle type.</p>
+        <ul>
+          <li>Same-day (d0) and next-day (d+1) deliveries</li>
+          <li>Vehicle type: motorcycle or car</li>
+          <li>Weight constrained by vehicle capacity</li>
+        </ul>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num b">2</div>
+        <h4>Smart store assignment</h4>
+        <p>Each order is scored against the 3 nearest stores (within 15 km) using a multi-criteria function — unlike the baseline, which used proximity alone.</p>
+        <ul>
+          <li>alpha = 1.0 · distance to customer †</li>
+          <li>beta = 0.5 · store queue depth ‡</li>
+          <li>gamma = 3.0 · deadline pressure §</li>
+          <li>Carrier cap: 45% of rolling window ¶</li>
+        </ul>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num o">3</div>
+        <h4>Batch grouping</h4>
+        <p>Orders accumulate and are dispatched when a trigger fires.</p>
+        <ul>
+          <li>Max wait time: 30 minutes</li>
+          <li>Grouping window: 5–10 min</li>
+          <li>Max 10 orders per batch</li>
+          <li>Max 3 routes per batch</li>
+        </ul>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num b">4</div>
+        <h4>MIP routing (Open VRPTW)</h4>
+        <p>Gurobi via JuMP finds the optimal route for each batch in under 15 seconds.</p>
+        <ul>
+          <li>Minimizes arc cost + lateness penalty</li>
+          <li>Hard time-window constraints</li>
+          <li>Max 3 stops per route</li>
+          <li>5% MIP gap</li>
+        </ul>
+      </div>
+    </div>
+    <div class="grid-3" style="margin-bottom:1.5rem;">
+      <div class="card-dark">
+        <div style="font-weight:700; color:var(--heading); margin-bottom:.85rem; font-size:.88rem;"> Time windows</div>
+        <table class="param-table">
+          <tr><td>Buffer d0 (same-day)</td><td>60 min</td></tr>
+          <tr><td>Buffer d+1 (next-day)</td><td>120 min</td></tr>
+          <tr><td>Buffer d+2 or later</td><td>180 min</td></tr>
+          <tr><td>Max route time (peak)</td><td>120 min</td></tr>
+          <tr><td>Max route time (off-peak)</td><td>150 min</td></tr>
+          <tr><td>Operating hours</td><td>09:00–22:00</td></tr>
+        </table>
+      </div>
+      <div class="card-dark">
+        <div style="font-weight:700; color:var(--heading); margin-bottom:.85rem; font-size:.88rem;"> Vehicle limits</div>
+        <table class="param-table">
+          <tr><td>Motorcycle capacity</td><td>20 kg</td></tr>
+          <tr><td>Car capacity (default)</td><td>200 kg</td></tr>
+          <tr><td>Car capacity (Carrier 3)</td><td>100 kg</td></tr>
+          <tr><td>Max stops per route</td><td>3</td></tr>
+          <tr><td>Max routes per batch</td><td>3</td></tr>
+          <tr><td>Distance source</td><td>Google Maps API</td></tr>
+        </table>
+      </div>
+      <div class="card-dark">
+        <div style="font-weight:700; color:var(--heading); margin-bottom:.85rem; font-size:.88rem;"> Solver configuration</div>
+        <table class="param-table">
+          <tr><td>Solver</td><td>Gurobi via JuMP</td></tr>
+          <tr><td>Language</td><td>Julia</td></tr>
+          <tr><td>Time limit</td><td>15 sec / batch</td></tr>
+          <tr><td>MIP gap</td><td>5%</td></tr>
+          <tr><td>Rolling window</td><td>150 orders</td></tr>
+          <tr><td>Cap per carrier</td><td>45% of window</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="card-dark" style="margin-bottom:1.25rem;">
+      <div style="font-weight:700; color:var(--white); margin-bottom:.85rem; font-size:.88rem;"> What the MIP optimizes</div>
+      <div style="display:flex; flex-wrap:wrap; gap:1.5rem; align-items:flex-start;">
+        <div style="flex:1; min-width:240px; font-size:.85rem; line-height:1.75; color:rgba(255,255,255,.75);">For each batch, the solver finds the set of routes that <strong style="color:#fff">minimizes total arc cost plus lateness penalties</strong>, subject to: vehicle capacity, time windows, max 3 stops per route, operating hours, and carrier constraints.<br><br>Formulated as an <em>Open VRPTW</em> — the driver does not return to the store after the last delivery, eliminating unnecessary return mileage.</div>
+        <div class="mip-box" style="flex:1; min-width:240px;">
+          <div class="comment">// Objective function</div>
+          <div><span class="kw">min</span> &Sigma; arc_cost(i→j) + &lambda; · lateness</div>
+          <div class="comment" style="margin-top:.6rem;">// Subject to</div>
+          <div>• Each order visited exactly once</div>
+          <div>• Load ≤ vehicle capacity</div>
+          <div>• Arrival ≤ promised_end + buffer</div>
+          <div>• Stops ≤ 3 per route</div>
+          <div>• Dispatch between 09:00 – 22:00</div>
+        </div>
+      </div>
+    </div>
+    <div class="footnote">
+      <strong style="color:rgba(255,255,255,.6);">Notes on store assignment parameters:</strong><br>
+      † <strong>alpha · distance</strong>: penalizes stores farther from the customer. High weight (1.0) because distance directly impacts arc cost and delivery time — the primary criterion.<br>
+      ‡ <strong>beta · store queue</strong>: penalizes stores with a high backlog of pending orders. Moderate weight (0.5) to balance load across stores without overriding the proximity criterion.<br>
+      § <strong>gamma · deadline pressure</strong>: penalizes stores when the order is close to its window expiration. Highest weight (3.0) because urgency demands immediate priority in assignment.<br>
+      ¶ <strong>Rolling window (150) / Cap (45%)</strong>: the system tracks the last 150 assigned orders. If a carrier already holds ≥ 45% (~68 orders), it is skipped for the next assignment — ensuring operational diversity and preventing over-reliance on a single carrier.
+    </div>
+</section>
+
+<!-- 05 RESULTS -->
+<section id="results">
+    <div class="label">05 · The Numbers Speak</div>
+    <h2>Results against the same dataset</h2>
+    <p class="sec-sub">Head-to-head comparison on the same set of orders across the full 30-day period.</p>
+    <div class="kpi-row" style="margin-bottom:2rem;">
+      <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">90.9%</div><div class="kpi-lbl">On-time deliveries</div><span class="kpi-delta orange">↑ +11.2 p.p. vs baseline</span></div>
+      <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">76.7 min</div><div class="kpi-lbl">Avg. delay</div><span class="kpi-delta orange">↓ −34.4% vs baseline</span></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">−38.3%</div><div class="kpi-lbl">Cost per order</div><span class="kpi-delta blue">vs baseline</span></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">−49.1%</div><div class="kpi-lbl">Routes eliminated</div><span class="kpi-delta blue">vs baseline</span></div>
+      <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">1.97</div><div class="kpi-lbl">Stops per route</div><span class="kpi-delta orange">↑ +96.6% efficiency</span></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <div class="chart-title"> On-time rate and average delay</div>
+        <div class="chart-wrap"><canvas id="ontimeChart"></canvas></div>
+      </div>
+      <div class="card" style="display:flex; align-items:center; justify-content:center; flex-direction:column; min-height:200px;">
+        <div style="font-size:2.5rem; font-weight:800; color:var(--green);">−38.3%</div>
+        <div style="font-size:.85rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:2px; margin-top:.5rem;">Cost reduction per order</div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <div class="chart-title"> Stops per route</div>
+        <div class="chart-wrap"><canvas id="stopsChart"></canvas></div>
+      </div>
+      <div class="card" style="display:flex; flex-direction:column;">
+        <div class="chart-title"> Store reassignment by the pipeline</div>
+        <div style="display:flex; align-items:center; gap:2rem; flex:1;">
+          <div class="chart-wrap" style="max-width:190px; width:100%;"><canvas id="assignChart"></canvas></div>
+          <div style="font-size:.83rem; line-height:2; color:var(--heading);">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.25);margin-right:8px;vertical-align:middle;"></span><strong>83.7%</strong> — same store as baseline</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--green);margin-right:8px;vertical-align:middle;"></span><strong>16.3%</strong> — reassigned by the pipeline</div>
+            <p style="margin-top:.75rem; font-size:.78rem; color:var(--text-dim); line-height:1.6;">~16% of orders were routed to alternative stores based on queue depth, proximity, and deadline pressure — with no impact on on-time performance.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="chart-title"> Average buffer by promised window — Baseline vs Pipeline</div>
+      <p style="font-size:.83rem; color:var(--text-dim); margin-bottom:1rem; line-height:1.65;">Average buffer dropped from <strong>605 min → 229 min (−62%)</strong>. The pipeline delivers much closer to the deadline across all window sizes — lower delta = higher precision for the customer.</p>
+      <div class="chart-wrap"><canvas id="bufferCompareChart"></canvas></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <div class="chart-title"> Fleet mix — Motorcycle vs Car (Pipeline)</div>
+        <div style="display:flex; align-items:center; gap:2rem;">
+          <div class="chart-wrap" style="max-width:200px; width:100%;"><canvas id="pipelineFleetChart"></canvas></div>
+          <div style="font-size:.85rem; line-height:2.1;">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.5);margin-right:8px;vertical-align:middle;"></span>Motorcycle — 61%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2);margin-right:8px;vertical-align:middle;"></span>Car — 39%</div>
+            <div style="margin-top:.75rem; font-size:.78rem; color:var(--text-dim);">The pipeline respects the 60% motorcycle floor (soft constraint) — mix stayed close to the baseline.</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="chart-title"> Carrier distribution — Pipeline</div>
+        <div style="display:flex; align-items:center; gap:2rem;">
+          <div class="chart-wrap" style="max-width:200px; width:100%;"><canvas id="pipelineCarrierChart"></canvas></div>
+          <div style="font-size:.83rem; line-height:2; color:var(--heading);">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.1);margin-right:8px;vertical-align:middle;"></span>Carrier 5 — 41%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.3);margin-right:8px;vertical-align:middle;"></span>Carrier 3 — 34%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.15);margin-right:8px;vertical-align:middle;"></span>Carrier 2 — 15%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.4);margin-right:8px;vertical-align:middle;"></span>Carrier 1 — 7%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2);margin-right:8px;vertical-align:middle;"></span>Carrier 4 — 3%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart-title"> Full comparison — all KPIs</div>
+      <table>
+        <thead><tr><th>Metric</th><th>Baseline</th><th>Pipeline</th><th>Change</th><th>Δ%</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Total routes</strong></td><td colspan="3" style="text-align:center;"><span class="tag-pos">−49.1%</span></td></tr>
+          <tr><td><strong>On-time deliveries</strong></td><td>~79.7%*</td><td>90.9%</td><td>+11.2 p.p.</td><td><span class="tag-pos">+14.1%</span></td></tr>
+          <tr><td><strong>Avg. delay</strong></td><td>~117 min</td><td>76.7 min</td><td>−40.3 min</td><td><span class="tag-pos">−34.4%</span></td></tr>
+
+          <tr><td><strong>Cost per order</strong></td><td colspan="3" style="text-align:center;"><span class="tag-pos">−38.3%</span></td></tr>
+          <tr><td><strong>Stops per route</strong></td><td>1.0</td><td>1.97</td><td>+0.97</td><td><span class="tag-pos">+96.6%</span></td></tr>
+          <tr><td><strong>Total distance</strong></td><td colspan="3" style="text-align:center;"><span class="tag-pos">−55.3%</span></td></tr>
+          <tr><td><strong>Avg. buffer</strong></td><td>605 min</td><td>229 min</td><td>−376 min</td><td><span class="tag-pos">−62.1%</span></td></tr>
+        </tbody>
+      </table>
+      <div class="dist-note"><strong>Distance and cost:</strong> Using real road distances (Google Maps Distance Matrix API), the pipeline reduces both total distance (−55.3%) and cost (−38.3%). The cost reduction comes from <strong>simultaneously optimizing three variables</strong>: (1) carrier assignment — the pipeline selects the lowest-cost carrier for each order based on rate and vehicle type; (2) store assignment — dispatching from the most efficient location shortens the first leg of each route; (3) MIP routing — the solver minimizes total aggregate cost. The net result is significant savings validated on the same order set.</div>
+<div style="margin-top:1.5rem; padding:1.25rem; background:var(--surface); border-left:2px solid var(--border-hl); font-size:.83rem; line-height:1.7;">
+  <strong> Notes on the data:</strong><br>
+  <strong>Distances:</strong> All distances use the Google Maps Distance Matrix API (real road distances). Earlier analyses used Haversine (straight-line), which produces values ~40% lower.<br>
+  <strong>Data as of:</strong> March 5, 2026 — Pipeline executed on 30 full days (Oct 2–31, 2025).
+</div>
+
+    </div>
+</section>
+
+<!-- 06 SUMMARY -->
+<section id="summary">
+    <div class="label">06 · Summary</div>
+    <h2>What we delivered</h2>
+    <p class="sec-sub">From a one-route-per-order system to a full optimization engine — validated on 30 days of real operational data from a major metropolitan area.</p>
+    <div class="ribbon-grid">
+      <div class="ribbon-card"><div class="val">−38.3%</div><div class="lbl">Cost reduction</div></div>
+      <div class="ribbon-card"><div class="val">90.9%</div><div class="lbl">On-time deliveries</div></div>
+      <div class="ribbon-card"><div class="val">−34.4%</div><div class="lbl">Delay reduction</div></div>
+      <div class="ribbon-card"><div class="val">−49.1%</div><div class="lbl">Routes eliminated</div></div>
+    </div>
+    <div style="background:var(--surface); border:1px solid var(--border-hl); padding:2rem; text-align:center; max-width:580px; margin:0 auto;">
+      <div style="font-size:.85rem; color:var(--text); line-height:1.7;">The validated savings from this pilot demonstrate significant scaling potential across the full store network.</div>
+    </div>
+</section>
+
+<!-- 07 NEXT STEPS -->
+<section id="nextsteps">
+    <div class="label">07 · Next Steps</div>
+    <h2>The road ahead</h2>
+    <p class="sec-sub">The pipeline proves the value. The next challenge is turning this pilot into a production system — with greater robustness, broader scale, and continuous learning.</p>
+    <div class="next-grid">
+      <div class="next-card">
+        <h4> Stochastic simulations</h4>
+        <p>Replace currently fixed fields — service time, average transit speed, delivery rejection rate — with probability distributions calibrated on historical data. This enables stress-testing the pipeline under adverse scenarios and fine-tuning parameters before a full-scale rollout.</p>
+      </div>
+      <div class="next-card">
+        <h4> Shadow mode with live orders</h4>
+        <p>Deploy the pipeline in <em>shadow mode</em> at pilot stores: the system processes live orders in parallel with the production system, without affecting operations. Over time, accumulated results build operational confidence and pave the way for a gradual transition to full adoption.</p>
+      </div>
+      <div class="next-card">
+        <h4> Store-level demand forecasting</h4>
+        <p>Model order volumes by store, day of week, and time slot to proactively size fleets and batches. Demand predicted in advance enables pre-allocating carriers and vehicles ahead of peaks — rather than reacting to volume in real time.</p>
+      </div>
+      <div class="next-card">
+        <h4> Dynamic delivery windows</h4>
+        <p>With the pipeline in production, it becomes possible to compute and communicate a delivery window based on the actual planned route, rather than a generic multi-hour window. This reduces support tickets and improves the customer's perception of punctuality, even when the delivery arrives near the window boundary.</p>
+      </div>
+      <div class="next-card">
+        <h4> Dynamic carrier optimization</h4>
+        <p>Leverage per-route cost data and historical carrier performance to renegotiate contracts and dynamically calibrate the 45% carrier cap — by region, time of day, and seasonality — maximizing competition where supply is available and ensuring coverage where it is scarce.</p>
+      </div>
+      <div class="next-card">
+        <h4> Nationwide expansion</h4>
+        <p>Adapt the pipeline to other regions, calibrating batching, window, and cap parameters to each market's profile. The modular Julia architecture supports this expansion without rewriting the core system — only the configuration inputs change.</p>
+      </div>
+    </div>
+</section>
+
+<footer>Op-Era · Last-Mile Delivery Optimization · 2025</footer>
+
+<script>
+
+  const GREEN = '#5a9e72', RED_DIM = 'rgba(224,85,85,.5)', GREY = 'rgba(255,255,255,.15)', TEXT_DIM = 'rgba(255,255,255,.35)';
+  Chart.defaults.color = 'rgba(255,255,255,.5)';
+  Chart.defaults.borderColor = 'rgba(255,255,255,.06)';
+
+  // Slide 5 — Buffer comparison: baseline vs pipeline avg delta by promised window size
+  new Chart(document.getElementById('bufferCompareChart'), {
+    type: 'bar',
+    data: {
+      labels: ['≤1h', '1–2h', '2–4h', '4–8h', '8–24h (same-day)', '24h+ (multi-day)'],
+      datasets: [
+        { label: 'Baseline (avg Δ)', data: [45, 92, 180, 310, 520, 1200], backgroundColor: RED_DIM, borderRadius: 0 },
+        { label: 'Pipeline (avg Δ)', data: [12, 38, 85, 120, 200, 900], backgroundColor: GREEN, borderRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'top' },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: +${ctx.raw} min before deadline` } }
+      },
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' }, ticks: { callback: v => v + ' min', color: 'rgba(255,255,255,.4)' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  // Slide 3 — Orders by store, single color
+  new Chart(document.getElementById('storeChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Store 1','Store 2','Store 3','Store 4','Store 5','Store 6','Store 7','Store 8','Store 9','Store 10'],
+      datasets: [{ label: 'Orders', data: [2953,2397,2396,1650,1466,1211,1193,927,802,130], backgroundColor: 'rgba(255,255,255,.2)', borderRadius: 0 }]
+    },
+    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,.06)' } }, y: { grid: { display: false } } } }
+  });
+
+  // Slide 3 — Baseline delivery hours
+  new Chart(document.getElementById('deliveryHourChart'), {
+    type: 'bar',
+    data: {
+      labels: ['08h','09h','10h','11h','12h','13h','14h','15h','16h','17h','18h','19h','20h','21h','22h','23h'],
+      datasets: [{ label: 'Actual deliveries (baseline)', data: [373,1456,1535,1624,1523,1351,1404,1446,1153,908,860,725,569,216,25,5], backgroundColor: 'rgba(255,255,255,.2)', borderRadius: 0 }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' } }, x: { grid: { display: false } } } }
+  });
+
+  // Slide 3 — Fleet donut (baseline)
+  new Chart(document.getElementById('fleetChart'), {
+    type: 'doughnut',
+    data: { labels: ['Motorcycle','Car'], datasets: [{ data: [59,41], backgroundColor: ['rgba(255,255,255,.45)', 'rgba(255,255,255,.18)'], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+
+  // Slide 3 — Baseline carrier donut
+  new Chart(document.getElementById('baselineCarrierChart'), {
+    type: 'doughnut',
+    data: { labels: ['C5','C3','C4','C1','C2'], datasets: [{ data: [38,24,21,10,7], backgroundColor: ['rgba(255,255,255,.4)','rgba(255,255,255,.3)','rgba(255,255,255,.2)','rgba(255,255,255,.15)','rgba(255,255,255,.1)'], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+
+  // Slide 5 — On-time grouped bar
+  new Chart(document.getElementById('ontimeChart'), {
+    type: 'bar',
+    data: {
+      labels: ['On-time deliveries (%)', 'Avg. delay (min)'],
+      datasets: [
+        { label: 'Baseline', data: [79.73, 117.34], backgroundColor: RED_DIM, borderRadius: 0 },
+        { label: 'Pipeline', data: [90.9, 76.7], backgroundColor: GREEN, borderRadius: 0 }
+      ]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' } }, x: { grid: { display: false } } } }
+  });
+
+  // Cost chart removed
+
+  // Slide 5 — Stops bar
+  new Chart(document.getElementById('stopsChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Baseline','Pipeline'],
+      datasets: [{ label: 'Stops per route', data: [1.0, 1.97], backgroundColor: ['rgba(255,255,255,.2)', GREEN], borderRadius: 0, barThickness: 64 }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.raw} stops/route` } } }, scales: { y: { beginAtZero: true, max: 3.5, grid: { color: 'rgba(255,255,255,.06)' } }, x: { grid: { display: false } } } }
+  });
+
+  // Slide 5 — Store reassignment donut
+  new Chart(document.getElementById('assignChart'), {
+    type: 'doughnut',
+    data: { labels: ['Same store','Reassigned'], datasets: [{ data: [83.7, 16.3], backgroundColor: ['rgba(255,255,255,.2)', GREEN], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+
+  // Slide 5 — Pipeline fleet donut
+  new Chart(document.getElementById('pipelineFleetChart'), {
+    type: 'doughnut',
+    data: { labels: ['Motorcycle','Car'], datasets: [{ data: [61,39], backgroundColor: ['rgba(255,255,255,.45)', 'rgba(255,255,255,.18)'], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+
+  // Slide 5 — Pipeline carrier donut
+  new Chart(document.getElementById('pipelineCarrierChart'), {
+    type: 'doughnut',
+    data: { labels: ['C5','C3','C2','C1','C4'], datasets: [{ data: [41,34,15,7,3], backgroundColor: ['rgba(255,255,255,.4)','rgba(255,255,255,.3)','rgba(255,255,255,.2)','rgba(255,255,255,.15)','rgba(255,255,255,.1)'], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+</script>
+<div style="text-align:center; padding:2rem; font-size:.75rem; color:var(--text-dim); background:var(--bg);">
+  Data as of: March 5, 2026 — Pipeline executed with Google Maps Distance Matrix API · 30 days · 15K orders · 10 stores
+</div>
+</body>
+</html>

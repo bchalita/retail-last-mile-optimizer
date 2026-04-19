@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Op-Era — Otimização de Last-Mile</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #000;
+      --surface: #0e0e0e;
+      --surface-2: #161616;
+      --border: rgba(255,255,255,.07);
+      --border-hl: rgba(255,255,255,.15);
+      --green: #5a9e72;
+      --green-dim: rgba(90,158,114,.10);
+      --green-border: rgba(90,158,114,.25);
+      --red: #e05555;
+      --red-dim: rgba(224,85,85,.10);
+      --red-border: rgba(224,85,85,.25);
+      --text: rgba(255,255,255,.65);
+      --text-dim: rgba(255,255,255,.35);
+      --heading: #fff;
+      --white: #fff;
+      --mono: 'SF Mono','Fira Code','Cascadia Code','Consolas',monospace;
+      --orange: #E07030;
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; line-height:1.75; font-size:17px; }
+
+    /* ── Nav ── */
+    nav { position:fixed; top:0; left:0; right:0; z-index:100; background:rgba(0,0,0,.88); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); padding:0 3rem; display:flex; align-items:center; height:52px; }
+    nav .brand { font-weight:700; color:var(--white); font-size:.82rem; letter-spacing:2px; text-transform:uppercase; white-space:nowrap; }
+    nav .links { display:flex; gap:1.8rem; margin-left:3rem; overflow-x:auto; }
+    nav .links a { color:var(--text-dim); text-decoration:none; font-size:.72rem; letter-spacing:1.5px; text-transform:uppercase; white-space:nowrap; transition:color .2s; }
+    nav .links a:hover { color:var(--white); }
+
+    /* ── Section ── */
+    section { min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding:100px 3rem 4rem; max-width:960px; margin:0 auto; }
+    section.compact { min-height:auto; padding-top:2rem; }
+
+    /* ── Typography ── */
+    h1 { font-size:3rem; font-weight:800; line-height:1.1; color:var(--heading); margin-bottom:1rem; }
+    h2 { font-size:1.8rem; font-weight:700; line-height:1.2; color:var(--heading); margin-bottom:1.25rem; }
+    .label { font-size:.7rem; letter-spacing:3px; text-transform:uppercase; color:var(--text-dim); font-weight:600; margin-bottom:.5rem; }
+    .label-green { color:var(--green); }
+    .sec-sub { color:var(--text); font-size:1rem; line-height:1.7; max-width:700px; margin-bottom:2.5rem; }
+    .card { background:var(--surface); border:1px solid var(--border); padding:1.5rem; }
+    .card-dark { background:var(--surface); border:1px solid var(--border); padding:1.5rem; }
+    /* ── Metric cards ── */
+    .metric-card { background:var(--surface); border:1px solid var(--border); padding:1.5rem; text-align:center; }
+    .metric-card .value { font-size:2.5rem; font-weight:800; color:var(--heading); font-family:var(--mono); }
+    .metric-card .desc { font-size:.78rem; color:var(--text-dim); margin-top:.25rem; }
+    .metric-card.hl { border-color:var(--green-border); }
+    .metric-card.hl .value { color:var(--green); }
+    .kpi-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:1.1rem; }
+    .kpi-card { background:var(--surface); border:1px solid var(--border); padding:1.4rem 1.1rem; text-align:center; }
+    .kpi-icon { font-size:1.5rem; margin-bottom:.4rem; }
+    .kpi-val { font-size:1.85rem; font-weight:800; line-height:1; color:var(--heading); }
+    .kpi-lbl { font-size:.7rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:2px; margin-top:.4rem; }
+    .kpi-delta { display:inline-block; margin-top:.55rem; font-size:.72rem; font-weight:700; color:var(--green); }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:1.5rem; }
+    .chart-wrap canvas { max-height:270px; }
+    .chart-title { font-size:.88rem; font-weight:700; margin-bottom:1rem; color:var(--heading); }
+    .hero-number { font-size:5rem; font-weight:900; line-height:1; font-family:var(--mono); color:var(--heading); }
+    .hero-number .from { color:var(--text-dim); font-size:3rem; font-weight:400; text-decoration:line-through; }
+    .hero-number .arrow { color:var(--text-dim); font-size:2.5rem; }
+    .problem-list { list-style:none; display:flex; flex-direction:column; gap:.9rem; }
+    .problem-list li { display:flex; align-items:flex-start; gap:.9rem; background:var(--surface); border-left:3px solid var(--red-border); padding:.9rem 1rem; }
+    .problem-list li .ico { font-size:1.3rem; flex-shrink:0; }
+    .problem-list li strong { display:block; font-size:.9rem; }
+    .problem-list li span { font-size:.82rem; color:var(--text); }
+    .pf-flow { display:flex; align-items:stretch; overflow:hidden; border:1px dashed var(--border-hl); margin-bottom:2rem; }
+    .pf-step { flex:1; padding:1.75rem 1.4rem; border-right:1px dashed var(--border-hl); background:var(--surface); position:relative; }
+    .pf-step:last-child { border-right:none; }
+    .pf-step::after { content:'›'; position:absolute; right:-12px; top:50%; transform:translateY(-50%); font-size:1.5rem; color:var(--text-dim); z-index:2; }
+    .pf-step:last-child::after { display:none; }
+    .pf-num { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.9rem; color:#fff; margin-bottom:.75rem; }
+    .pf-num.o { background:transparent; border:1px solid var(--border-hl); color:var(--text-dim); }
+    .pf-num.b { background:transparent; border:1px solid var(--border-hl); color:var(--text-dim); }
+    .pf-step h4 { font-size:.9rem; font-weight:700; color:var(--heading); margin-bottom:.45rem; }
+    .pf-step p { font-size:.8rem; color:var(--text); line-height:1.6; }
+    .pf-step ul { list-style:none; margin-top:.5rem; }
+    .pf-step ul li { font-size:.76rem; color:rgba(255,255,255,.6); padding:.12rem 0; }
+    .pf-step ul li::before { content:'▸ '; color:var(--text-dim); font-weight:400; }
+    .param-table { width:100%; border-collapse:collapse; font-size:.82rem; }
+    .param-table td { padding:.35rem .5rem; }
+    .param-table td:first-child { color:var(--text-dim); }
+    .param-table td:last-child { font-weight:600; color:var(--heading); }
+    .param-table tr { border-bottom:1px solid rgba(255,255,255,.05); }
+    .mip-box { background:var(--surface); border:1px solid var(--border-hl); padding:1.1rem 1.25rem; font-family:var(--mono); font-size:.8rem; line-height:1.85; color:var(--text); }
+    .mip-box .comment { color:rgba(255,255,255,.35); }
+    .mip-box .kw { color:var(--heading); font-weight:700; }
+    .footnote { font-size:.75rem; color:var(--text-dim); line-height:1.7; margin-top:1.25rem; border-top:1px solid rgba(255,255,255,.07); padding-top:.85rem; }
+    table { width:100%; border-collapse:collapse; font-size:.88rem; }
+    thead th { background:var(--surface-2); color:var(--text-dim); padding:.8rem 1rem; text-align:left; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:2px; }
+    thead th:first-child { }
+    thead th:last-child { }
+    tbody tr { border-bottom:1px solid var(--border); }
+    tbody tr:hover { background:var(--surface); }
+    tbody td { padding:.8rem 1rem; color:var(--text); }
+    .tag-pos { background:var(--green-dim); color:var(--green); font-weight:700; padding:.2rem .55rem; font-size:.78rem; }
+    .tag-neg { background:var(--red-dim); color:var(--red); font-weight:700; padding:.2rem .55rem; font-size:.78rem; }
+    .tag-neu { background:var(--surface-2); color:var(--text-dim); font-weight:700; padding:.2rem .55rem; font-size:.78rem; }
+    .dist-note { background:var(--surface); border-left:2px solid var(--border-hl); padding:.85rem 1rem; font-size:.83rem; line-height:1.65; margin-top:1.25rem; color:var(--text-dim); }
+    .dist-note strong { color:var(--heading); }
+    .ribbon-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:1.1rem; margin-bottom:2rem; }
+    .ribbon-card { background:var(--surface); border:1px solid var(--border); padding:1.4rem 1rem; text-align:center; }
+    .ribbon-card .val { font-size:2rem; font-weight:800; color:var(--green); }
+    .ribbon-card .lbl { font-size:.7rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:2px; margin-top:.4rem; }
+    .next-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1.25rem; }
+    .next-card { background:var(--surface); border:1px solid var(--border); padding:1.4rem 1.25rem; }
+    .next-card h4 { font-size:.9rem; font-weight:700; color:var(--heading); margin-bottom:.55rem; }
+    .next-card p { font-size:.82rem; color:var(--text); line-height:1.65; }
+    footer { text-align:center; padding:3rem; font-size:.75rem; color:var(--text-dim); border-top:1px solid var(--border); letter-spacing:1px; }
+    @media(max-width:800px){.grid-2,.grid-3{grid-template-columns:1fr}.pf-flow{flex-direction:column}.pf-step::after{display:none}nav .links{display:none}}
+  </style>
+</head>
+<body>
+<nav>
+  <div class="brand">Op-Era <span style="font-weight:400; color:var(--text-dim); letter-spacing:1px;">· Last-Mile Varejo</span></div>
+  <div class="links">
+    <a href="#hero">Início</a>
+    <a href="#baseline">Baseline</a>
+    <a href="#eda">Dados</a>
+    <a href="#pipeline">Pipeline</a>
+    <a href="#results">Resultados</a>
+    <a href="#summary">Resumo</a>
+    <a href="#nextsteps">Próximos Passos</a>
+  </div>
+</nav>
+
+<!-- 01 HERO -->
+<section id="hero">
+  <div class="label">Last-Mile Delivery · Varejo Pet</div>
+  <h1>Rotas mais inteligentes,<br>entregas que chegam no prazo</h1>
+  <p style="max-width:620px; margin-bottom:2rem;">Um pipeline de otimização em dois níveis que transforma a logística de última milha do cliente — menos custos, menos atrasos e mais pedidos entregues por viagem, com dados reais de operação em região metropolitana.</p>
+  <div style="font-family:var(--mono); font-size:.82rem; color:var(--text-dim); display:flex; flex-wrap:wrap; gap:1.5rem;">
+    <span>15 mil pedidos</span><span>·</span>
+    <span>10 lojas</span><span>·</span>
+    <span>30 dias</span><span>·</span>
+    <span>5 carriers</span><span>·</span>
+    <span>JuMP + Gurobi</span>
+  </div>
+</section>
+
+<!-- 02 BASELINE -->
+<section id="baseline">
+    <div class="label">02 · O Baseline</div>
+    <h2>Como a operação funcionava antes</h2>
+    <p class="sec-sub">O sistema original criava uma rota individual para cada pedido, sem agrupamento e sem otimização de trajeto. A atribuição de loja era feita exclusivamente por proximidade geográfica — a loja mais próxima do cliente ganhava o pedido, sem considerar fila, capacidade disponível ou urgência.</p>
+    <div class="grid-2" style="margin-bottom:2rem; align-items:start;">
+      <ul class="problem-list">
+        <li><span class="ico"></span><div><strong>79,7% de pontualidade</strong><span>1 em cada 5 pedidos chegava fora da janela prometida, todos os dias.</span></div></li>
+        <li><span class="ico"></span><div><strong>117 minutos de atraso médio</strong><span>Quem recebia com atraso esperava quase 2 horas além do combinado.</span></div></li>
+        <li><span class="ico"></span><div><strong>Custo alto por pedido</strong><span>Uma rota inteira de entregador para cada pacote individual.</span></div></li>
+        <li><span class="ico"></span><div><strong>1 parada por rota</strong><span>uma rota individual para cada pedido — aproveitamento zero da capacidade de entrega.</span></div></li>
+        <li><span class="ico"></span><div><strong>Atribuição de loja apenas por proximidade</strong><span>A loja mais próxima do cliente recebia o pedido automaticamente, sem avaliar fila, carga ou urgência de prazo.</span></div></li>
+      </ul>
+      <div style="display:flex; flex-direction:column; gap:1rem;">
+        <div class="kpi-row" style="grid-template-columns:1fr 1fr;">
+          <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">79,7%</div><div class="kpi-lbl">No prazo</div></div>
+          <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">117 min</div><div class="kpi-lbl">Atraso médio</div></div>
+          
+          <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">1,0</div><div class="kpi-lbl">Paradas / rota</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart-title"> Buffer de entrega — Baseline (por janela prometida)</div>
+      <p style="font-size:.83rem; color:var(--text-dim); margin-bottom:1.4rem; line-height:1.65;">Cada barra representa <strong>100% da janela prometida</strong> ao cliente (<em>promised_start → promised_end</em>), normalizada para o mesmo comprimento independente da duração. A faixa <strong>sólida</strong> é o tempo decorrido até a entrega real. A faixa clara é o <strong>buffer desperdiçado</strong> — o pedido chegou muito antes do necessário. No baseline, janelas de até 4h tinham ~75% de buffer — 3 em cada 4 minutos da janela eram folga não aproveitada.</p>
+      <div style="display:flex;flex-direction:column;gap:.55rem;">
+
+        <!-- ≤1h used=25% buffer=75% Δ=+45 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">≤1h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:25%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:25%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.6rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+45 min &nbsp;<span style="font-weight:400;opacity:.75;">(75% da janela)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1–2h used=23% buffer=77% Δ=+92 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">1–2h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:23%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:23%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.6rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+92 min &nbsp;<span style="font-weight:400;opacity:.75;">(77% da janela)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2–4h used=25% buffer=75% Δ=+180 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">2–4h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:25%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:25%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.6rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+180 min &nbsp;<span style="font-weight:400;opacity:.75;">(75% da janela)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4–8h used=35% buffer=65% Δ=+310 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">4–8h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:35%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:35%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.6rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+310 min &nbsp;<span style="font-weight:400;opacity:.75;">(65% da janela)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8–24h used=64% buffer=36% Δ=+520 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">8–24h</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:64%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:64%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.5rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+520 min &nbsp;<span style="font-weight:400;opacity:.75;">(36%)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 24h+ used=58% buffer=42% Δ=+1.200 min -->
+        <div style="display:flex;align-items:center;gap:.85rem;">
+          <div style="width:145px;text-align:right;flex-shrink:0;"><span style="font-size:.8rem;font-weight:700;color:var(--heading);">24h+</span></div>
+          <div style="flex:1;position:relative;height:36px;border-radius:7px;overflow:hidden;background:var(--surface-2);">
+            <div style="position:absolute;left:0;top:0;bottom:0;width:58%;background:rgba(255,255,255,.3);"></div>
+            <div style="position:absolute;left:58%;top:0;bottom:0;right:0;background:rgba(255,255,255,.05);display:flex;align-items:center;padding-left:.5rem;">
+              <span style="font-size:.76rem;font-weight:700;color:var(--text);">+1.200 min &nbsp;<span style="font-weight:400;opacity:.75;">(42%)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div style="display:flex;gap:1.5rem;margin-top:.85rem;font-size:.73rem;color:var(--text-dim);flex-wrap:wrap;align-items:center;">
+          <div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:rgba(255,255,255,.3);margin-right:5px;vertical-align:middle;"></span>Tempo até a entrega real</div>
+          <div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:rgba(255,255,255,.05);border:1px solid var(--border-hl);margin-right:5px;vertical-align:middle;"></span>Buffer — chegou antes do necessário</div>
+          <div style="margin-left:auto;font-style:italic;">Todas as barras = 100% da janela prometida (normalizadas)</div>
+        </div>
+      </div>
+    </div>
+</section>
+
+<!-- 03 EDA -->
+<section id="eda">
+    <div class="label">03 · Os Dados</div>
+    <h2>Um mês de operação real</h2>
+    <p class="sec-sub">30 dias de pedidos reais — de 2 a 31 de outubro de 2025 — distribuídos por 10 lojas na região metropolitana, com 5 carriers, 2 tipos de veículo e janelas de entrega apertadas.</p>
+    <div class="kpi-row" style="margin-bottom:2rem;">
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">15K+</div><div class="kpi-lbl">Pedidos analisados</div></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">10</div><div class="kpi-lbl">Lojas</div></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">30</div><div class="kpi-lbl">Dias de dados</div></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">5</div><div class="kpi-lbl">Carriers</div></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">61% Moto</div><div class="kpi-lbl">Mix de frota</div></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <div class="chart-title"> Pedidos por loja — distribuição original</div>
+        <div class="chart-wrap"><canvas id="storeChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="chart-title"> Horário real de entrega — Baseline</div>
+        <div class="chart-wrap"><canvas id="deliveryHourChart"></canvas></div>
+        <p style="font-size:.78rem; color:var(--text-dim); margin-top:.75rem;">Distribuição das entregas reais no baseline. Pico às 11h, com volume alto e relativamente uniforme entre 09h e 17h. 373 registros às 8h, antes do horário oficial de operação.</p>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="chart-title"> Mix de frota — MOTO vs CARRO (Baseline)</div>
+        <div style="display:flex; align-items:center; gap:2rem;">
+          <div class="chart-wrap" style="max-width:200px; width:100%;"><canvas id="fleetChart"></canvas></div>
+          <div style="font-size:.85rem; line-height:2.1;">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.5);margin-right:8px;vertical-align:middle;"></span>MOTO — 59%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2);margin-right:8px;vertical-align:middle;"></span>CARRO — 41%</div>
+            <div style="margin-top:.75rem; font-size:.78rem; color:var(--text-dim);">Capacidade MOTO: 20 kg<br>Capacidade CARRO: até 200 kg<br>Horário de operação: 09:00–22:00</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="chart-title"> Distribuição de carriers — Baseline</div>
+        <div style="display:flex; align-items:center; gap:2rem;">
+          <div class="chart-wrap" style="max-width:200px; width:100%;"><canvas id="baselineCarrierChart"></canvas></div>
+          <div style="font-size:.83rem; line-height:2; color:var(--heading);">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.4);margin-right:8px;vertical-align:middle;"></span>Carrier 5 — 38%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.3);margin-right:8px;vertical-align:middle;"></span>Carrier 3 — 24%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2);margin-right:8px;vertical-align:middle;"></span>Carrier 4 — 21%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.15);margin-right:8px;vertical-align:middle;"></span>Carrier 1 — 10%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.1);margin-right:8px;vertical-align:middle;"></span>Carrier 2 — 7%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+</section>
+
+<!-- 04 PIPELINE -->
+<section id="pipeline">
+    <div class="label">04 · O Pipeline</div>
+    <h2>Motor de otimização em dois níveis</h2>
+    <p class="sec-sub">Os pedidos passam por uma camada heurística de atribuição de loja e agrupamento em batches, e em seguida por um modelo de Programação Inteira Mista (MIP) que resolve um Open VRPTW por batch usando JuMP e Gurobi.</p>
+    <div class="pf-flow">
+      <div class="pf-step">
+        <div class="pf-num o">1</div>
+        <h4>Entrada do pedido</h4>
+        <p>Pedidos chegam continuamente com janela de entrega prometida, peso e modal.</p>
+        <ul>
+          <li>Entregas no mesmo dia (d0) e dia seguinte (d+1)</li>
+          <li>Modal: MOTO ou CARRO</li>
+          <li>Peso limitado por veículo</li>
+        </ul>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num b">2</div>
+        <h4>Atribuição inteligente de loja</h4>
+        <p>Cada pedido é pontuado contra as 3 lojas mais próximas (≤15 km) por uma função multi-critério — em contraste com o baseline, que usava apenas proximidade.</p>
+        <ul>
+          <li>α = 1,0 · distância até o cliente †</li>
+          <li>β = 0,5 · fila acumulada da loja ‡</li>
+          <li>γ = 3,0 · pressão de prazo do pedido §</li>
+          <li>Cap de carrier: 45% do rolling window ¶</li>
+        </ul>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num o">3</div>
+        <h4>Agrupamento em batches</h4>
+        <p>Pedidos se acumulam e são despachados quando um gatilho é ativado.</p>
+        <ul>
+          <li>Espera máxima: 30 minutos</li>
+          <li>Janela de agrupamento: 5–10 min</li>
+          <li>Máx. 10 pedidos por batch</li>
+          <li>Máx. 3 rotas por batch</li>
+        </ul>
+      </div>
+      <div class="pf-step">
+        <div class="pf-num b">4</div>
+        <h4>Roteamento MIP (Open VRPTW)</h4>
+        <p>O Gurobi via JuMP encontra a rota ótima para cada batch em até 15 segundos.</p>
+        <ul>
+          <li>Minimiza custo de arco + penalidade de atraso</li>
+          <li>Restrições rígidas de janela de tempo</li>
+          <li>Máx. 3 paradas por rota</li>
+          <li>Gap MIP de 5%</li>
+        </ul>
+      </div>
+    </div>
+    <div class="grid-3" style="margin-bottom:1.5rem;">
+      <div class="card-dark">
+        <div style="font-weight:700; color:var(--heading); margin-bottom:.85rem; font-size:.88rem;"> Janelas de tempo</div>
+        <table class="param-table">
+          <tr><td>Buffer d0 (mesmo dia)</td><td>60 min</td></tr>
+          <tr><td>Buffer d+1 (dia seguinte)</td><td>120 min</td></tr>
+          <tr><td>Buffer d+2 ou mais</td><td>180 min</td></tr>
+          <tr><td>Tempo máximo de rota (pico)</td><td>120 min</td></tr>
+          <tr><td>Tempo máximo de rota (off-peak)</td><td>150 min</td></tr>
+          <tr><td>Horário de operação</td><td>09:00–22:00</td></tr>
+        </table>
+      </div>
+      <div class="card-dark">
+        <div style="font-weight:700; color:var(--heading); margin-bottom:.85rem; font-size:.88rem;"> Limites de veículo</div>
+        <table class="param-table">
+          <tr><td>Capacidade MOTO</td><td>20 kg</td></tr>
+          <tr><td>Capacidade CARRO (padrão)</td><td>200 kg</td></tr>
+          <tr><td>Capacidade CARRO (Carrier 3)</td><td>100 kg</td></tr>
+          <tr><td>Máx. paradas por rota</td><td>3</td></tr>
+          <tr><td>Máx. rotas por batch</td><td>3</td></tr>
+          <tr><td>Fonte de distância</td><td>Google Maps API</td></tr>
+        </table>
+      </div>
+      <div class="card-dark">
+        <div style="font-weight:700; color:var(--heading); margin-bottom:.85rem; font-size:.88rem;"> Configuração do solver</div>
+        <table class="param-table">
+          <tr><td>Solver</td><td>Gurobi via JuMP</td></tr>
+          <tr><td>Linguagem</td><td>Julia</td></tr>
+          <tr><td>Limite de tempo</td><td>15 seg / batch</td></tr>
+          <tr><td>Gap MIP</td><td>5%</td></tr>
+          <tr><td>Rolling window</td><td>150 pedidos</td></tr>
+          <tr><td>Cap por carrier</td><td>45% do window</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="card-dark" style="margin-bottom:1.25rem;">
+      <div style="font-weight:700; color:var(--white); margin-bottom:.85rem; font-size:.88rem;"> O que o MIP otimiza</div>
+      <div style="display:flex; flex-wrap:wrap; gap:1.5rem; align-items:flex-start;">
+        <div style="flex:1; min-width:240px; font-size:.85rem; line-height:1.75; color:rgba(255,255,255,.75);">Para cada batch, o solver encontra o conjunto de rotas que <strong style="color:#fff">minimiza o custo total de arco mais penalidades de atraso</strong>, respeitando: capacidade do veículo, janelas de tempo, máximo de 3 paradas por rota, horário de operação e restrições de carrier.<br><br>Formulado como <em>Open VRPTW</em> — o entregador não retorna à loja após a última entrega, eliminando quilômetros desnecessários de retorno.</div>
+        <div class="mip-box" style="flex:1; min-width:240px;">
+          <div class="comment">// Função objetivo</div>
+          <div><span class="kw">min</span> Σ custo_arco(i→j) + λ · atraso</div>
+          <div class="comment" style="margin-top:.6rem;">// Sujeito a</div>
+          <div>• Cada pedido visitado exatamente uma vez</div>
+          <div>• Carga ≤ capacidade do veículo</div>
+          <div>• Chegada ≤ promised_end + buffer</div>
+          <div>• Paradas ≤ 3 por rota</div>
+          <div>• Despacho entre 09:00 – 22:00</div>
+        </div>
+      </div>
+    </div>
+    <div class="footnote">
+      <strong style="color:rgba(255,255,255,.6);">Notas sobre os parâmetros de atribuição de loja:</strong><br>
+      † <strong>α · distância</strong>: penaliza lojas mais distantes do cliente. Peso alto (1,0) pois distância impacta diretamente o custo de arco e o tempo de entrega — critério principal.<br>
+      ‡ <strong>β · fila da loja</strong>: penaliza lojas com backlog elevado de pedidos pendentes. Peso moderado (0,5) para equilibrar carga entre lojas sem sobrepor o critério de proximidade.<br>
+      § <strong>γ · pressão de prazo</strong>: penaliza lojas quando o pedido está próximo de vencer a janela. Peso máximo (3,0) pois urgência exige prioridade imediata na atribuição.<br>
+      ¶ <strong>Rolling window (150) / Cap (45%)</strong>: o sistema rastreia os últimos 150 pedidos atribuídos. Se um carrier já detém ≥ 45% (~68 pedidos), ele é pulado na próxima atribuição — garantindo diversidade operacional e evitando dependência excessiva de um único carrier.
+    </div>
+</section>
+
+<!-- 05 RESULTADOS -->
+<section id="results">
+    <div class="label">05 · Os Números Falam</div>
+    <h2>Resultados contra o mesmo conjunto de dados</h2>
+    <p class="sec-sub">Comparação direta sobre o mesmo conjunto de pedidos e 30 dias de operação.</p>
+    <div class="kpi-row" style="margin-bottom:2rem;">
+      <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">90,9%</div><div class="kpi-lbl">Pedidos no prazo</div><span class="kpi-delta orange">↑ +11,2 p.p. vs baseline</span></div>
+      <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">76,7 min</div><div class="kpi-lbl">Atraso médio</div><span class="kpi-delta orange">↓ −34,4% vs baseline</span></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">−38,3%</div><div class="kpi-lbl">Custo por pedido</div><span class="kpi-delta blue">vs baseline</span></div>
+      <div class="kpi-card blue"><div class="kpi-icon"></div><div class="kpi-val">−49,1%</div><div class="kpi-lbl">Rotas eliminadas</div><span class="kpi-delta blue">vs baseline</span></div>
+      <div class="kpi-card orange"><div class="kpi-icon"></div><div class="kpi-val">1,97</div><div class="kpi-lbl">Paradas por rota</div><span class="kpi-delta orange">↑ +96,6% eficiência</span></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <div class="chart-title"> Pontualidade e atraso médio</div>
+        <div class="chart-wrap"><canvas id="ontimeChart"></canvas></div>
+      </div>
+      <div class="card" style="display:flex; align-items:center; justify-content:center; flex-direction:column; min-height:200px;">
+        <div style="font-size:2.5rem; font-weight:800; color:var(--green);">−38,3%</div>
+        <div style="font-size:.85rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:2px; margin-top:.5rem;">Reducao de custo por pedido</div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <div class="chart-title"> Paradas por rota</div>
+        <div class="chart-wrap"><canvas id="stopsChart"></canvas></div>
+      </div>
+      <div class="card" style="display:flex; flex-direction:column;">
+        <div class="chart-title"> Reatribuição de loja pelo pipeline</div>
+        <div style="display:flex; align-items:center; gap:2rem; flex:1;">
+          <div class="chart-wrap" style="max-width:190px; width:100%;"><canvas id="assignChart"></canvas></div>
+          <div style="font-size:.83rem; line-height:2; color:var(--heading);">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.25);margin-right:8px;vertical-align:middle;"></span><strong>83,7%</strong> — mesma loja do baseline</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--green);margin-right:8px;vertical-align:middle;"></span><strong>16,3%</strong> — reatribuídos pelo pipeline</div>
+            <p style="margin-top:.75rem; font-size:.78rem; color:var(--text-dim); line-height:1.6;">~16% dos pedidos foram direcionados a lojas alternativas com base em fila, proximidade e pressão de prazo — sem impacto na pontualidade.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="chart-title"> Delta médio por janela prometida — Baseline vs Pipeline</div>
+      <p style="font-size:.83rem; color:var(--text-dim); margin-bottom:1rem; line-height:1.65;">Buffer médio caiu de <strong>605 min → 229 min (−62%)</strong>. O pipeline entrega muito mais próximo ao prazo em todas as faixas de janela — menor delta = maior precisão para o cliente.</p>
+      <div class="chart-wrap"><canvas id="bufferCompareChart"></canvas></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <div class="chart-title"> Mix de frota — MOTO vs CARRO (Pipeline)</div>
+        <div style="display:flex; align-items:center; gap:2rem;">
+          <div class="chart-wrap" style="max-width:200px; width:100%;"><canvas id="pipelineFleetChart"></canvas></div>
+          <div style="font-size:.85rem; line-height:2.1;">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.5);margin-right:8px;vertical-align:middle;"></span>MOTO — 61%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2);margin-right:8px;vertical-align:middle;"></span>CARRO — 39%</div>
+            <div style="margin-top:.75rem; font-size:.78rem; color:var(--text-dim);">O pipeline respeita o floor de 60% MOTO (soft constraint) — mix manteve-se próximo ao baseline.</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="chart-title"> Distribuição de carriers — Pipeline</div>
+        <div style="display:flex; align-items:center; gap:2rem;">
+          <div class="chart-wrap" style="max-width:200px; width:100%;"><canvas id="pipelineCarrierChart"></canvas></div>
+          <div style="font-size:.83rem; line-height:2; color:var(--heading);">
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.1);margin-right:8px;vertical-align:middle;"></span>Carrier 5 — 41%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.3);margin-right:8px;vertical-align:middle;"></span>Carrier 3 — 34%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.15);margin-right:8px;vertical-align:middle;"></span>Carrier 2 — 15%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.4);margin-right:8px;vertical-align:middle;"></span>Carrier 1 — 7%</div>
+            <div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2);margin-right:8px;vertical-align:middle;"></span>Carrier 4 — 3%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart-title"> Comparação completa — todos os KPIs</div>
+      <table>
+        <thead><tr><th>Métrica</th><th>Baseline</th><th>Pipeline</th><th>Variação</th><th>Δ%</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Total de rotas</strong></td><td colspan="3" style="text-align:center;"><span class="tag-pos">−49,1%</span></td></tr>
+          <tr><td><strong>Entregas no prazo</strong></td><td>~79,7%*</td><td>90,9%</td><td>+11,2 p.p.</td><td><span class="tag-pos">+14,1%</span></td></tr>
+          <tr><td><strong>Atraso médio</strong></td><td>~117 min</td><td>76,7 min</td><td>−40,3 min</td><td><span class="tag-pos">−34,4%</span></td></tr>
+          
+          <tr><td><strong>Custo por pedido</strong></td><td colspan="3" style="text-align:center;"><span class="tag-pos">−38,3%</span></td></tr>
+          <tr><td><strong>Paradas por rota</strong></td><td>1,0</td><td>1,97</td><td>+0,97</td><td><span class="tag-pos">+96,6%</span></td></tr>
+          <tr><td><strong>Distância total</strong></td><td colspan="3" style="text-align:center;"><span class="tag-pos">−55,3%</span></td></tr>
+          <tr><td><strong>Buffer médio</strong></td><td>605 min</td><td>229 min</td><td>−376 min</td><td><span class="tag-pos">−62,1%</span></td></tr>
+        </tbody>
+      </table>
+      <div class="dist-note"><strong>Distância e custo:</strong> Com distâncias rodoviárias reais (Google Maps Distance Matrix API), o pipeline reduz tanto a distância total (−55,3%) quanto o custo (−38,3%). A redução de custo vem da <strong>otimização simultânea de três variáveis</strong>: (1) atribuição de carrier — o pipeline seleciona o carrier mais barato para cada pedido com base em tarifa e modal; (2) atribuição de loja — despachar do ponto mais eficiente reduz a primeira perna de cada rota; (3) roteamento MIP — o solver minimiza custo total agregado. O resultado líquido é economia significativa validada sobre o mesmo conjunto de pedidos.</div>
+<div style="margin-top:1.5rem; padding:1.25rem; background:var(--surface); border-left:2px solid var(--border-hl); font-size:.83rem; line-height:1.7;">
+  <strong> Notas sobre os dados:</strong><br>
+  <strong>Distâncias:</strong> Todas usam Google Maps Distance Matrix API (distâncias rodoviárias reais). Análises anteriores usavam Haversine (linha reta), produzindo valores ~40% menores.<br>
+  <strong>Dados atualizados:</strong> 5 de março de 2026 — Pipeline executado com 30 dias completos (Out 2–31, 2025).
+</div>
+
+    </div>
+</section>
+
+<!-- 06 RESUMO -->
+<section id="summary">
+    <div class="label">06 · Resumo</div>
+    <h2>O que entregamos</h2>
+    <p class="sec-sub">De um sistema de uma rota por pedido para um motor de otimização completo — validado sobre 30 dias de dados reais em operação na região metropolitana.</p>
+    <div class="ribbon-grid">
+      <div class="ribbon-card"><div class="val">−38,3%</div><div class="lbl">Redução de custo</div></div>
+      <div class="ribbon-card"><div class="val">90,9%</div><div class="lbl">Entregas no prazo</div></div>
+      <div class="ribbon-card"><div class="val">−34,4%</div><div class="lbl">Redução de atraso</div></div>
+      <div class="ribbon-card"><div class="val">−49,1%</div><div class="lbl">Rotas eliminadas</div></div>
+    </div>
+    <div style="background:var(--surface); border:1px solid var(--border-hl); padding:2rem; text-align:center; max-width:580px; margin:0 auto;">
+      <div style="font-size:.85rem; color:var(--text); line-height:1.7;">A economia validada no piloto demonstra potencial significativo de escala para a rede completa.</div>
+    </div>
+</section>
+
+<!-- 07 PRÓXIMOS PASSOS -->
+<section id="nextsteps">
+    <div class="label">07 · Próximos Passos</div>
+    <h2>O caminho à frente</h2>
+    <p class="sec-sub">O pipeline prova o valor. O próximo desafio é transformar o piloto em operação real — com mais robustez, mais escala e aprendizado contínuo.</p>
+    <div class="next-grid">
+      <div class="next-card">
+        <h4> Simulações estocásticas</h4>
+        <p>Substituir campos atualmente fixos — tempo de serviço, velocidade média em trânsito, taxa de rejeição de entrega — por distribuições de probabilidade calibradas com dados históricos. Permite testar a resiliência do pipeline em cenários adversos e afinar os parâmetros antes de um rollout em larga escala.</p>
+      </div>
+      <div class="next-card">
+        <h4> Sistema paralelo com pedidos reais</h4>
+        <p>Implementar o pipeline em modo <em>shadow</em> em lojas piloto na região metropolitana: o sistema processa os pedidos reais em paralelo ao sistema atual, sem interferir na operação. Com o tempo, os resultados acumulados constroem confiança operacional e pavimentam a transição gradual para adoção completa.</p>
+      </div>
+      <div class="next-card">
+        <h4> Previsão de demanda por loja</h4>
+        <p>Modelar volumes de pedidos por loja, dia da semana e faixa horária para dimensionar frotas e batches de forma proativa. Uma demanda prevista com antecedência permite alocar carriers e veículos antes dos picos — em vez de reagir ao volume em tempo real.</p>
+      </div>
+      <div class="next-card">
+        <h4> Janelas de entrega dinâmicas</h4>
+        <p>Com o pipeline em produção, é possível calcular e comunicar ao cliente uma janela de entrega baseada na rota real planejada, em vez de uma janela padronizada de horas. Reduz chamados de suporte e aumenta a percepção de pontualidade mesmo quando a entrega chega próxima do limite da janela.</p>
+      </div>
+      <div class="next-card">
+        <h4> Otimização dinâmica de carriers</h4>
+        <p>Usar os dados de custo por rota e desempenho histórico por carrier para renegociar contratos e calibrar o cap de 45% de forma dinâmica — por região, horário e sazonalidade — maximizando a competição onde há disponibilidade e garantindo cobertura onde há escassez.</p>
+      </div>
+      <div class="next-card">
+        <h4> Expansão para a rede nacional</h4>
+        <p>Adaptar o pipeline para outras regiões da operação, calibrando parâmetros de batching, janelas e caps para o perfil de cada mercado. A arquitetura modular em Julia permite essa expansão sem reescrever o núcleo do sistema — apenas ajustando os inputs de configuração.</p>
+      </div>
+    </div>
+</section>
+
+<footer>Op-Era · Otimização de Last-Mile · 2025</footer>
+
+<script>
+
+  const GREEN = '#5a9e72', RED_DIM = 'rgba(224,85,85,.5)', GREY = 'rgba(255,255,255,.15)', TEXT_DIM = 'rgba(255,255,255,.35)';
+  Chart.defaults.color = 'rgba(255,255,255,.5)';
+  Chart.defaults.borderColor = 'rgba(255,255,255,.06)';
+
+  // Slide 5 — Buffer comparison: baseline vs pipeline avg delta by promised window size
+  new Chart(document.getElementById('bufferCompareChart'), {
+    type: 'bar',
+    data: {
+      labels: ['≤1h', '1–2h', '2–4h', '4–8h', '8–24h (same-day)', '24h+ (multi-day)'],
+      datasets: [
+        { label: 'Baseline (avg Δ)', data: [45, 92, 180, 310, 520, 1200], backgroundColor: RED_DIM, borderRadius: 0 },
+        { label: 'Pipeline (avg Δ)', data: [12, 38, 85, 120, 200, 900], backgroundColor: GREEN, borderRadius: 0 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'top' },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: +${ctx.raw} min antes do prazo` } }
+      },
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' }, ticks: { callback: v => v + ' min', color: 'rgba(255,255,255,.4)' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  // Slide 3 — Orders by store, single color
+  new Chart(document.getElementById('storeChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Loja 1','Loja 2','Loja 3','Loja 4','Loja 5','Loja 6','Loja 7','Loja 8','Loja 9','Loja 10'],
+      datasets: [{ label: 'Pedidos', data: [2953,2397,2396,1650,1466,1211,1193,927,802,130], backgroundColor: 'rgba(255,255,255,.2)', borderRadius: 0 }]
+    },
+    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(255,255,255,.06)' } }, y: { grid: { display: false } } } }
+  });
+
+  // Slide 3 — Baseline delivery hours
+  new Chart(document.getElementById('deliveryHourChart'), {
+    type: 'bar',
+    data: {
+      labels: ['08h','09h','10h','11h','12h','13h','14h','15h','16h','17h','18h','19h','20h','21h','22h','23h'],
+      datasets: [{ label: 'Entregas reais (baseline)', data: [373,1456,1535,1624,1523,1351,1404,1446,1153,908,860,725,569,216,25,5], backgroundColor: 'rgba(255,255,255,.2)', borderRadius: 0 }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' } }, x: { grid: { display: false } } } }
+  });
+
+  // Slide 3 — Fleet donut (baseline)
+  new Chart(document.getElementById('fleetChart'), {
+    type: 'doughnut',
+    data: { labels: ['MOTO','CARRO'], datasets: [{ data: [59,41], backgroundColor: ['rgba(255,255,255,.45)', 'rgba(255,255,255,.18)'], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+
+  // Slide 3 — Baseline carrier donut
+  new Chart(document.getElementById('baselineCarrierChart'), {
+    type: 'doughnut',
+    data: { labels: ['C5','C3','C4','C1','C2'], datasets: [{ data: [38,24,21,10,7], backgroundColor: ['rgba(255,255,255,.4)','rgba(255,255,255,.3)','rgba(255,255,255,.2)','rgba(255,255,255,.15)','rgba(255,255,255,.1)'], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+
+  // Slide 5 — On-time grouped bar
+  new Chart(document.getElementById('ontimeChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Entregas no prazo (%)', 'Atraso médio (min)'],
+      datasets: [
+        { label: 'Baseline', data: [79.73, 117.34], backgroundColor: RED_DIM, borderRadius: 0 },
+        { label: 'Pipeline', data: [90.9, 76.7], backgroundColor: GREEN, borderRadius: 0 }
+      ]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' } }, x: { grid: { display: false } } } }
+  });
+
+  // Cost chart removed
+
+  // Slide 5 — Stops bar
+  new Chart(document.getElementById('stopsChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Baseline','Pipeline'],
+      datasets: [{ label: 'Paradas por rota', data: [1.0, 1.97], backgroundColor: ['rgba(255,255,255,.2)', GREEN], borderRadius: 0, barThickness: 64 }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.raw} paradas/rota` } } }, scales: { y: { beginAtZero: true, max: 3.5, grid: { color: 'rgba(255,255,255,.06)' } }, x: { grid: { display: false } } } }
+  });
+
+  // Slide 5 — Store reassignment donut
+  new Chart(document.getElementById('assignChart'), {
+    type: 'doughnut',
+    data: { labels: ['Mesma loja','Reatribuído'], datasets: [{ data: [83.7, 16.3], backgroundColor: ['rgba(255,255,255,.2)', GREEN], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+
+  // Slide 5 — Pipeline fleet donut
+  new Chart(document.getElementById('pipelineFleetChart'), {
+    type: 'doughnut',
+    data: { labels: ['MOTO','CARRO'], datasets: [{ data: [61,39], backgroundColor: ['rgba(255,255,255,.45)', 'rgba(255,255,255,.18)'], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+
+  // Slide 5 — Pipeline carrier donut
+  new Chart(document.getElementById('pipelineCarrierChart'), {
+    type: 'doughnut',
+    data: { labels: ['C5','C3','C2','C1','C4'], datasets: [{ data: [41,34,15,7,3], backgroundColor: ['rgba(255,255,255,.4)','rgba(255,255,255,.3)','rgba(255,255,255,.2)','rgba(255,255,255,.15)','rgba(255,255,255,.1)'], borderWidth: 0 }] },
+    options: { responsive: true, cutout: '65%', plugins: { legend: { display: false } } }
+  });
+</script>
+<div style="text-align:center; padding:2rem; font-size:.75rem; color:var(--text-dim); background:var(--bg);">
+  Dados atualizados: 5 de março de 2026 — Pipeline executado com Google Maps Distance Matrix API · 30 dias · 15 mil pedidos · 10 lojas
+</div>
+</body>
+</html>
