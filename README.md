@@ -233,6 +233,52 @@ See the [interactive results presentation](presentation_en.html) for detailed ch
 
 ---
 
+## Computational Performance
+
+### Solver Configuration
+
+| Parameter | Value | Rationale |
+|-----------|-------|-----------|
+| Time limit | 15 s/batch | Sufficient for small instances; hard-caps worst-case runtime |
+| MIP gap tolerance | 5% | Batches are small enough that 5% gap translates to pennies per route |
+| Threads | auto | Let Gurobi decide based on available cores |
+
+### Instance Decomposition
+
+A monolithic MIP over 15,000 orders would be intractable. The two-level architecture reduces each exact optimization to a small, bounded instance:
+
+| Dimension | Bound | Effect |
+|-----------|-------|--------|
+| Max stops per route | 3 | Limits arc variables to O(H² × R) per batch |
+| Max routes per batch | 3 | Caps total binary variables |
+| Batch geo-radius | 5 km | Pre-filters arcs — only geographically proximate orders share a batch |
+
+Typical batch size: 3-7 orders, 2-3 routes. At this scale, Gurobi finds optimal or near-optimal solutions well within the 15s time limit. The practical gap is 0-2% on most batches — the 5% tolerance is a safety bound, not typical.
+
+### 30-Day Scalability
+
+| Metric | Value |
+|--------|-------|
+| Total batches formed | 7,408 |
+| Batches solved to feasibility | 4,640 (62.6%) |
+| Infeasible batches | 2,768 (37.4%) |
+| Infeasibility cause (91%) | Multi-day time windows — orders deferred to next rolling window (expected behavior) |
+| Average solve time | < 15s (most batches solve in < 5s) |
+
+Infeasibility is not a solver failure — it's a feature of rolling-basis scheduling. Orders with time windows spanning 2+ days (mean: 41.6h) are intentionally deferred until their delivery day approaches, at which point the batch becomes feasible. Only 2.5% of infeasibilities stem from true constraint conflicts (route duration exceeding caps).
+
+### Why Two-Level Decomposition
+
+The alternative — a single daily VRP over all orders — faces two problems:
+
+1. **Scale.** A full-day instance with 500+ orders, 4 carriers, 2 vehicle types, and stepped tariffs produces ~250K binary variables. Gurobi can solve this, but not within the real-time constraint (orders arrive continuously and need assignment within minutes).
+
+2. **Tariff nonlinearity.** Carrier pricing uses distance bands and weight tiers that don't linearize cleanly at full scale. Per-batch decomposition keeps instances small enough that the McCormick linearization of `x_r(u,v) AND v_carrier(c,r)` adds only O(|E| × |C|) auxiliary variables — manageable at batch size but explosive at daily scale.
+
+The heuristic layer handles the combinatorial explosion (which store, when to dispatch) with fast scoring and queueing. The exact layer handles the hard optimization (which carrier, which sequence, what timing) on bounded instances where optimality guarantees are meaningful.
+
+---
+
 ## Tech Stack
 
 - **Julia** -- JuMP + Gurobi for MIP formulation and solving
